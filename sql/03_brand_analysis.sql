@@ -1,0 +1,185 @@
+-- =====================================================================
+-- 03_brand_analysis.sql
+-- Purpose : Compare brands: volume, median/P90 response time, share answered within 60 min,
+--           and how often a brand moves the customer to DM.
+-- Input   : twitter_support.first_replies, twitter_support.conversations
+-- Output  : twitter_support.brand_kpis  (FINAL table, loaded into Power BI)
+-- Run order: 3 of 5
+--
+-- Business questions:
+--   Which brands are slowest, and by how much?
+--   Do some brands move customers to DM more often than others?
+--
+-- Method notes:
+--   * Median and P90 instead of the average: the average is pulled up by a few extreme waits
+--     (mean was about 14x the median in the audit).
+--   * APPROX_QUANTILES(x, 100)[OFFSET(50)] = median, [OFFSET(90)] = P90.
+--     It is APPROXIMATE (BigQuery trade-off for speed). Power BI uses the exact values,
+--     so tiny differences between the two are expected.
+--   * Minimum threshold: a brand needs MORE THAN 1,000 conversations to be ranked.
+--     With few conversations a P90 is unstable (one bad day moves it).
+--   * 60 minutes is the analyst-defined service level, not a brand's official promise.
+-- =====================================================================
+
+
+-- ---------------------------------------------------------------------
+-- STEP 1: How big is each brand? (share of all conversations)
+-- sum(count(*)) over() = total of all brands, so count(*) / total = the brand's share.
+-- ---------------------------------------------------------------------
+select brand, count(*) as n_conversations,
+       round(count(*)/sum(count(*))over()*100,1) as share_pct
+FROM twitter_support.first_replies
+GROUP BY brand
+ORDER BY n_conversations DESC
+LIMIT 10;
+
+-- Same, with a rank column (rank() numbers the brands by size).
+select brand, count(*) as n_conversations,
+       round(count(*)/sum(count(*))over()*100,1) as share_pct,
+       rank()over(order by count(*) desc) as column_rank
+FROM twitter_support.first_replies
+GROUP BY brand
+ORDER BY n_conversations DESC
+LIMIT 10;
+
+-- Brands with more than 100 replies (first look at the threshold idea).
+-- HAVING (not WHERE) because the condition is on count(*), which only exists AFTER grouping.
+select brand, count(reply_tweet_id) as num_of_replies
+from twitter_support.first_replies
+group by brand
+having num_of_replies > 100
+order by num_of_replies desc
+limit 10;
+
+
+-- ---------------------------------------------------------------------
+-- STEP 2: Why the threshold matters
+-- How many brands pass a low threshold? Result: all 108 brands have more than 100 conversations,
+-- so 100 would not filter anything. That is why the project uses 1,000.
+-- ---------------------------------------------------------------------
+with ranked_brand as (
+select brand, count(*) as num_of_conversations,
+       round(count(*)/sum(count(*))over()*100,1) as share_pct,
+       rank()over(order by count(*) desc) as column_rank
+from twitter_support.first_replies
+group by brand
+having num_of_conversations > 100
+order by num_of_conversations desc)
+select count(*) from ranked_brand;
+-- 108 brands have more than 100 conversations
+
+-- Number of conversations per brand, smallest first (to see the small brands).
+select brand, count(*) as num_of_conversations,
+       round(count(*)/sum(count(*))over()*100,1) as share_pct,
+       rank()over(order by count(*) desc) as column_rank
+from twitter_support.first_replies
+group by brand
+order by num_of_conversations asc;
+
+select count(distinct brand) from twitter_support.first_replies;
+
+
+-- ---------------------------------------------------------------------
+-- STEP 3: Median and P90 per brand (slowest first)
+-- ---------------------------------------------------------------------
+-- All brands, no threshold (exploration only, small brands are unreliable).
+select brand, count(*) as n_conversations,
+       approx_quantiles(response_time,100)[offset(50)] as median_minutes,
+       APPROX_QUANTILES(response_time, 100)[OFFSET(90)] AS p90_minutes
+FROM twitter_support.first_replies
+GROUP BY brand
+ORDER BY n_conversations DESC;
+
+-- With the threshold (the version used for the analysis).
+SELECT
+  brand,
+  COUNT(*) AS n_conversations,
+  APPROX_QUANTILES(response_time, 100)[OFFSET(50)] AS median_minutes,
+  APPROX_QUANTILES(response_time, 100)[OFFSET(90)] AS p90_minutes
+FROM twitter_support.first_replies
+GROUP BY brand
+HAVING COUNT(*) > 1000
+ORDER BY median_minutes desc, n_conversations DESC;
+
+
+-- ---------------------------------------------------------------------
+-- STEP 4: Which brands have the MOST customers waiting over 60 minutes?
+-- Why count AND percentage: a big brand with a decent percentage can still hurt more customers
+-- than a small brand with a bad percentage. The count shows where the most customers are affected.
+-- COUNTIF(condition) counts only the rows where the condition is true.
+-- ---------------------------------------------------------------------
+SELECT
+  brand,
+  COUNT(*) AS n_conversations,
+  COUNTIF(response_time > 60) AS n_over_60min,
+  ROUND(COUNTIF(response_time > 60) / COUNT(*) * 100, 1) AS pct_over_60min,
+  APPROX_QUANTILES(response_time, 100)[OFFSET(50)] AS median_minutes
+FROM twitter_support.first_replies
+GROUP BY brand
+ORDER BY n_over_60min DESC
+LIMIT 15;
+
+-- ---------------------------------------------------------------------
+-- STEP 5: Sanity check on ONE brand
+-- Why: before trusting the brand table, check one brand by hand (min, median, max look realistic?).
+-- ---------------------------------------------------------------------
+SELECT
+  MIN(response_time) AS min_minutes,
+  APPROX_QUANTILES(response_time, 100)[OFFSET(50)] AS median_minutes,
+  MAX(response_time) AS max_minutes
+FROM twitter_support.first_replies
+WHERE brand = 'askvisa';
+
+
+-- ---------------------------------------------------------------------
+-- STEP 6: FINAL brand table   [FINAL: brand_kpis -> Power BI, the "one" side of the model]
+-- One row per brand with all KPIs. No threshold here on purpose:
+-- the threshold (> 1,000) is applied in the dashboard and in the priority list (file 05),
+-- so small brands stay available for drill-down.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE TABLE twitter_support.brand_kpis AS (
+  SELECT
+    brand,
+    COUNT(*) AS n_conversations,
+    APPROX_QUANTILES(response_time, 100)[OFFSET(50)] AS median_minutes,
+    APPROX_QUANTILES(response_time, 100)[OFFSET(90)] AS p90_response_minutes,
+    COUNTIF(response_time <= 30) AS n_within_30min,
+    COUNTIF(response_time <= 60) AS n_within_60min,
+    COUNTIF(response_time > 60)  AS n_over_60min,
+    ROUND(COUNTIF(response_time <= 30) / COUNT(*) * 100, 1) AS pct_within_30min,
+    ROUND(COUNTIF(response_time <= 60) / COUNT(*) * 100, 1) AS pct_within_60min
+  FROM twitter_support.first_replies
+  GROUP BY brand
+);
+
+select * from twitter_support.brand_kpis;
+
+
+-- ---------------------------------------------------------------------
+-- STEP 7: DM hand-off share per brand
+-- Question: do some brands move customers to private messages more often?
+-- is_dm_handoff = the FIRST brand reply contains the whole word "dm".
+-- COUNTIF(is_dm_handoff) works because the column is TRUE/FALSE.
+-- Important limits:
+--   * It looks only at the first reply, so later DM requests are missed.
+--   * Only the word "dm" counts, not "private message" or "direct message".
+--   * So the share is a LOWER BOUND (a minimum), not the exact number.
+-- Result: overall 26%; DoorDash_Help 90%, TMobileHelp 82%, Apple 52%, Amazon 1%.
+-- ---------------------------------------------------------------------
+SELECT
+  brand,
+  COUNT(*) AS n_conversations,
+  COUNTIF(is_dm_handoff) AS n_dm_handoff,
+  ROUND(COUNTIF(is_dm_handoff) / COUNT(*) * 100, 1) AS pct_dm_handoff,
+  APPROX_QUANTILES(response_minutes, 100)[OFFSET(50)] AS median_response_minutes
+FROM twitter_support.conversations
+GROUP BY brand
+HAVING COUNT(*) > 1000
+ORDER BY pct_dm_handoff DESC;
+
+-- Quality check of the DM rule: read 10 real replies that matched.
+-- Only 10 samples were checked manually, so treat the rule as a plausible approximation.
+SELECT brand, reply_text
+FROM twitter_support.first_replies
+WHERE REGEXP_CONTAINS(LOWER(reply_text), r'\bdm\b')
+LIMIT 10;

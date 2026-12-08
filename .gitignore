@@ -1,0 +1,11 @@
+# Large data files (not uploaded to GitHub)
+data/*.csv
+data/processed/*.parquet
+
+# Jupyter and Python
+.ipynb_checkpoints/
+__pycache__/
+.venv/
+
+# Power BI temporary files
+*.tmp
