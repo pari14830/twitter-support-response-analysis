@@ -3,12 +3,12 @@
 -- Purpose : Priority list = where should an operations manager investigate first?
 -- Input   : twitter_support.brand_kpis
 -- Output  : query result (the "priority list" table on dashboard page 3)
--- Run order: 5 of 5
+-- Run order: 5 of 6
 --
 -- Rule (simple and transparent):
---   1. Size filter : more than 1,000 conversations (small brands have unstable percentiles).
+--   1. Size filter : more than 1,000 answered customer tweets (small brands have unstable percentiles).
 --   2. Speed filter: fewer than 50% of first replies within 60 minutes.
---   3. Ranking     : by the NUMBER of customers who waited over 60 minutes,
+--   3. Ranking     : by the NUMBER of answered tweets that waited over 60 minutes,
 --                    because that is where the most customers are affected.
 -- Expected top of the list (from the dashboard):
 --   AppleSupport 57,447 | British_Airways 19,998 | Tesco 15,848 | hulu_support 14,768 | XboxSupport 11,699

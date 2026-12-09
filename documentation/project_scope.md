@@ -16,9 +16,9 @@ The goal is not only to describe what happened, but to show where management sho
 ## Analytical objectives
 
 **A. Response time**
-- First response time per conversation (brand's first reply minus customer tweet, in minutes).
+- First response time per answered customer tweet (brand's first reply minus customer tweet, in minutes). An answered customer tweet is a customer tweet that received at least one brand reply.
 - Median and 90th percentile instead of averages.
-- A minimum number of conversations (more than 1,000) before a brand is ranked.
+- A minimum number of answered customer tweets (more than 1,000) before a brand is ranked.
 
 **B. Time patterns**
 - Response time by hour of day and weekday (UTC).
@@ -29,7 +29,7 @@ The goal is not only to describe what happened, but to show where management sho
 - DM share compared across brands.
 
 **D. Operational prioritisation**
-- A transparent priority list: brands with more than 1,000 conversations and fewer than 50% answered within 60 minutes, ranked by the number of conversations that waited over 60 minutes.
+- A transparent priority list: brands with more than 1,000 answered customer tweets and fewer than 50% answered within 60 minutes, ranked by the number of answered customer tweets that waited over 60 minutes.
 - Practical recommendations.
 
 No causal claims are made unless the data supports them.
@@ -41,7 +41,7 @@ See `data/README.md` for the data and the README for the tools used.
 ## Out of scope
 
 - Sentiment analysis, NLP and topic modelling
-- Unanswered customer tweets (not in the data)
+- A reply rate per brand: customer tweets without a brand reply are mostly absent from the data and cannot be assigned to a brand
 - Resolution outcomes and customer satisfaction (not in the data)
 - Comparison with current brand performance (the data is from 2017)
-- Conversation length (number of messages per conversation): considered at the start and left out to keep the project focused, because a meaningful measure needs thread reconstruction
+- Conversation length (number of messages per conversation): not included, to keep the project focused: a meaningful measure needs thread reconstruction

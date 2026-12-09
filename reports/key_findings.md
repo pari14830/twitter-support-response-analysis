@@ -1,24 +1,24 @@
 # Key Findings
 
-All figures come from the dashboard (`powerbi/dashboard.pbix`) and were checked against the BigQuery tables. Hours and weekdays are in UTC. Patterns are associations, not proven causes.
+All figures come from the dashboard (`powerbi/dashboard.pbix`) and were checked against the BigQuery tables. The robustness check in section 2 comes from BigQuery only. Hours and weekdays are in UTC. Patterns are associations, not proven causes.
 
 ## 1. Most first replies are fast, but a long tail waits hours
 
 **Business question:** How quickly do customers get a first reply?
 
-**Method:** First response time = first brand reply minus customer tweet, in whole minutes, for 1,164,365 conversations. Median and P90 are used instead of the average because a few very slow replies pull the average up.
+**Method:** First response time = first brand reply minus customer tweet, in whole minutes, for 1,164,365 answered customer tweets. Median and P90 are used instead of the average because a few very slow replies pull the average up.
 
 **Result**
 
 | KPI | Value |
 |---|---|
-| Conversations | 1,164,365 |
+| Answered customer tweets | 1,164,365 |
 | Median first response | 19 min |
 | P90 first response | 472 min (about 8 hours) |
 | Answered within 60 min | 69% |
-| Waited longer than 60 min | 362,348 conversations |
+| Waited longer than 60 min | 362,348 answered customer tweets |
 
-| Response time bucket | Conversations |
+| Response time bucket | Answered tweets |
 |---|---|
 | Under 5 min | 255,164 |
 | 5 to 30 min | 421,922 |
@@ -30,21 +30,21 @@ All figures come from the dashboard (`powerbi/dashboard.pbix`) and were checked 
 
 The first three buckets add up to 799,427. The KPI "answered within 60 min" counts 802,017 (69%) because it also includes replies of exactly 60 minutes, which sit in the next bucket.
 
-**Why it matters:** The typical customer is served quickly, so the problem sits in a minority of conversations. A single average would hide this.
+**Why it matters:** The typical customer is served quickly, so the problem sits in a minority of answered customer tweets. A single average would hide this.
 
 **Limitation:** The 60-minute line is an analyst-defined service level, not a brand's promise.
 
 **Recommendation:** Manage the slow tail (P90, share waiting over 60 min), not only the average.
 
-## 2. Some large brands account for most of the waiting
+## 2. A few large brands account for a large share of the waiting
 
 **Business question:** Which brands are slowest, and where do the most customers wait?
 
-**Method:** Brands with more than 1,000 conversations and fewer than 50% answered within 60 minutes form the priority list, ranked by the number of conversations that waited over 60 minutes. This combines volume and slowness in one transparent number.
+**Method:** Brands with more than 1,000 answered customer tweets and fewer than 50% answered within 60 minutes form the priority list, ranked by the number of answered customer tweets that waited over 60 minutes. This combines volume and slowness in one transparent number.
 
 **Result (top of the priority list)**
 
-| Brand | Conversations | Median (min) | P90 (min) | Answered within 60 min | Waited over 60 min |
+| Brand | Answered tweets | Median (min) | P90 (min) | Answered within 60 min | Waited over 60 min |
 |---|---|---|---|---|---|
 | AppleSupport | 106,567 | 70 | 446 | 46.1% | 57,447 |
 | British_Airways | 24,002 | 170 | 580 | 16.7% | 19,998 |
@@ -56,15 +56,17 @@ The first three buckets add up to 799,427. The KPI "answered within 60 min" coun
 | AskPayPal | 11,092 | 1,037 | 1,975 | 13.5% | 9,595 |
 | O2 | 15,933 | 78 | 810 | 42.7% | 9,123 |
 
-Among the 5 brands with the most conversations waiting, British_Airways has the lowest share answered within an hour and hulu_support has the longest typical wait. Further down the list, AskPayPal has an even longer median and a lower share.
+Among the 5 brands with the most answered customer tweets waiting, British_Airways has the lowest share answered within an hour and hulu_support has the longest typical wait. Further down the list, AskPayPal has an even longer median and a lower share.
 
-Two smaller brands are very slow but affect fewer customers: SCsupport (1,025 conversations, median 3,825 min, 2.4% within 60 min) and DropboxSupport (4,499 conversations, median 1,404 min, 8.0% within 60 min).
+Two smaller brands are very slow but affect fewer customers: SCsupport (1,025 answered customer tweets, median 3,825 min, 2.4% within 60 min) and DropboxSupport (4,499 answered customer tweets, median 1,404 min, 8.0% within 60 min).
 
 For contrast, several large brands answer very fast: TMobileHelp (median 2 min, 98.2% within 60 min), VirginTrains (median 3 min, 99.7%) and AmazonHelp (median 10 min, 96.4%), the largest brand by volume.
 
-**Why it matters:** AppleSupport is the largest brand after AmazonHelp. Its share within an hour is below 50%, so it has by far the most waiting conversations, and a small improvement there affects the most customers.
+**Why it matters:** AppleSupport is the largest brand after AmazonHelp. Its share within an hour is below 50%, so it has by far the most waiting answered tweets, and a small improvement there helps the most customers.
 
 **Limitation:** Ranking by count favours large brands. A small brand with a very bad share can be missed, which is why the two smaller brands are named above.
+
+**Robustness check:** When only the first tweet of each thread is counted (733,498 rows), AppleSupport (43,503 waiting over 60 min) and British_Airways (13,535) are still the top two. Positions 3 to 5 change (SpotifyCares, hulu_support and Tesco in the visible top 5), and SpotifyCares enters because its share within an hour is 49.4%, just under the 50% cut-off. See `sql/06_conversation_definition_check.sql`.
 
 **Recommendation:** Investigate AppleSupport first, then British_Airways, Tesco and hulu_support.
 
@@ -72,7 +74,7 @@ For contrast, several large brands answer very fast: TMobileHelp (median 2 min, 
 
 **Business question:** Which hours and weekdays perform worst?
 
-**Method:** Median and P90 by the hour and weekday of the customer tweet (UTC), plus a comparison of conversation volume with P90 for each hour.
+**Method:** Median and P90 by the hour and weekday of the customer tweet (UTC), plus a comparison of answered-tweet volume with P90 for each hour.
 
 **Result**
 
@@ -102,23 +104,24 @@ For contrast, several large brands answer very fast: TMobileHelp (median 2 min, 
 
 **Business question:** Do some brands move customers to DM more often than others?
 
-**Method:** A conversation counts as a DM hand-off when the first brand reply contains the whole word "dm". The share is reported for brands with more than 1,000 conversations.
+**Method:** An answered tweet counts as a DM hand-off when the first brand reply contains "dm" or "dms" as a whole word, or the phrase "direct message" or "private message". The share is reported for brands with more than 1,000 answered customer tweets.
 
-**Result:** Overall, 26% of first replies mention DM. By brand:
+**Result:** Overall, 27.6% of first replies move the customer to DM. By brand:
 
 | Brand | DM share |
 |---|---|
-| DoorDash_Help | 90% |
-| TMobileHelp | 82% |
-| CenturyLinkHelp | 79% |
-| Postmates_Help | 77% |
-| AskPayPal | 72% |
-| comcastcares | 72% |
-| AppleSupport | 52% |
-| AmazonHelp | 1% |
+| DoorDash_Help | 94.0% |
+| TMobileHelp | 83.3% |
+| CenturyLinkHelp | 81.3% |
+| Postmates_Help | 77.5% |
+| comcastcares | 75.1% |
+| AskPayPal | 73.9% |
+| AppleSupport | 52.6% |
+| hulu_support | 0.5% |
+| TwitterSupport | 0.0% |
 
 **Why it matters:** For brands with a high DM share, part of the conversation continues out of sight, so their public response times describe only the first step.
 
-**Limitation:** The rule is a lower bound (it checks only the first reply and one keyword) and was checked manually on 10 replies. A high DM share is not a problem in itself: TMobileHelp has the second-highest DM share and a median of 2 minutes.
+**Limitation:** The rule is a lower bound (it checks only the first reply and a fixed list of wordings). The wording matters: using only the whole word "dm" gives 26.1% overall, and changes some brands a lot (HPSupport 5.2% against 31.8%). A high DM share is not a problem in itself: TMobileHelp has the second-highest DM share and a median of 2 minutes.
 
 **Recommendation:** Treat the DM share as context when comparing brands. Do not read it as good or bad.

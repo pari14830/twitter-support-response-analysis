@@ -5,7 +5,7 @@
 -- Purpose : Check the uploaded raw table and convert the timestamp so BigQuery can use it.
 -- Input   : twitter_support.tweets        (uploaded from tweets_part1/2.parquet, 2,811,774 rows)
 -- Output  : twitter_support.tweets_clean  (same rows, with a real TIMESTAMP column "created_at")
--- Run order: 1 of 5
+-- Run order: 1 of 6
 --
 -- Business question this step answers:
 --   "Is the data loaded completely, and can I trust the time column?"
@@ -36,7 +36,7 @@ select * from twitter_support.tweets limit 3;
 -- ---------------------------------------------------------------------
 select created_at_utc, length(cast(created_at_utc AS string)) as n_digits
 from twitter_support.tweets
-LImit 3;
+limit 3;
 
 -- Test the conversion on ONE known tweet before converting the whole table.
 -- Tweet 2987801 is a tweet whose date we know from the CSV, so we can compare.
@@ -51,8 +51,8 @@ WHERE tweet_id = 2987801;
 -- STEP 3: Create the clean table with a real TIMESTAMP   [creates tweets_clean]
 -- "* except (created_at_utc)" keeps all other columns and replaces the old integer column.
 -- NOTE: no date filter here. The table keeps ALL dates (2008-2017).
---       The Oct 1 - Dec 3, 2017 window (99.3% of conversations) is described in the
---       methodology and checked in Power BI; older rows are parent tweets of 2017 conversations.
+--       The Oct 1 - Dec 3, 2017 window (99.3% of answered customer tweets) is described in the
+--       methodology and checked in Power BI.
 -- ---------------------------------------------------------------------
 create or replace table  twitter_support.tweets_clean as (
   select * except (created_at_utc),

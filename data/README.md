@@ -13,7 +13,7 @@ About 2.8 million public tweets between customers and 108 brand support accounts
 
 1. Download the dataset from Kaggle and place `twcs.csv` in this folder (`data/twcs.csv`).
 2. Run `notebooks/01_data_audit.ipynb`, then `notebooks/02_data_cleaning.ipynb`. The second notebook writes the parquet files to `data/processed/`.
-3. Upload the parquet files to BigQuery and run the scripts in `sql/` in order (01 to 05).
+3. Upload the parquet files to BigQuery and run the scripts in `sql/` in order (01 to 06; 06 is an optional robustness check).
 
 ## Folder content
 
@@ -21,6 +21,7 @@ About 2.8 million public tweets between customers and 108 brand support accounts
 |---|---|---|
 | `twcs.csv` | Original Kaggle file | No (too large) |
 | `processed/tweets.parquet` | Cleaned tweets with parsed UTC timestamps | No (too large) |
+| `processed/tweets_slim.parquet` | Cleaned tweets without customer text (full file, before the split) | No (too large) |
 | `processed/tweets_part1.parquet`, `tweets_part2.parquet` | Same data without customer text, split into two files for upload | No (too large) |
 
 ## Columns of the original file
@@ -38,7 +39,7 @@ About 2.8 million public tweets between customers and 108 brand support accounts
 ## Known limitations
 
 - Public tweets only; private messages (DMs) are not in the data.
-- Only conversations where a brand replied are included, so ignored customer tweets cannot be measured.
+- Customer tweets without a brand reply are mostly absent (6.8% of first customer tweets have no direct brand reply in the data), and they cannot be assigned to a brand, so a reply rate per brand cannot be measured.
 - The data has no resolution outcome, satisfaction score or agent information.
 - All timestamps are UTC; brands operate in different time zones.
 - The data is from 2017, so results describe past performance, not current performance.
