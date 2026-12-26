@@ -6,7 +6,7 @@ An end-to-end data analytics project on 2017 Twitter customer support tweets, bu
 
 **Unit of analysis:** one *answered customer tweet*, meaning a customer tweet that received at least one brand reply. Only the first brand reply is used to measure the response time.
 
-I work in Quality Assurance and Trust & Safety, where I investigate operational performance and root causes. This project applies that thinking to a large public dataset (2.8 million tweets), using SQL, Python and Power BI to find where customer support response time breaks down and where a manager should look first.
+I worked in Trust & Safety for 8+ years, 6+ of them in quality analytics, where I investigated operational performance and root causes. This project applies that thinking to a large public dataset (2.8 million tweets), using SQL, Python and Power BI to find where customer support response time breaks down and where a manager should look first.
 
 ## Dashboard
 
@@ -104,5 +104,5 @@ Requirements: Python with Jupyter, a Google BigQuery project and Power BI Deskto
 
 ## Author
 
-**Pariya Lakani** · Data Analyst (career transition from Quality Assurance and Trust & Safety)
+**Pariya Lakani** · Data Analyst (Quality & Operations, Trust & Safety background)
 [LinkedIn](https://www.linkedin.com/in/lakani-dataanalyst) · [Portfolio](https://pari14830.github.io/)
